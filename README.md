@@ -1,9 +1,25 @@
 # BOXY WMS
 
-A small warehouse system to play with. Made-up data, nothing to install, runs on this computer only. Three.js, which draws the 3D floor, is included in `public/vendor`.
+A warehouse simulator for anyone looking for a baseline: how many people, forklifts, packing tables and trucks a day needs, and what each change does to orders shipped and cost. You watch the shift run on a live 3D floor. Built in public by [AI Supply Chain Lab](https://www.youtube.com/@alainmatarSC).
 
-    npm start    # http://localhost:4300
-    npm test
+All data in the demo is fictional. The app runs on your computer and sends nothing anywhere.
+
+## Quick start
+
+You need [Node.js](https://nodejs.org) 24 or later and Git. There is nothing to install or build.
+
+```bash
+git clone https://github.com/ai-supply-chain-lab/boxy-wms.git
+cd boxy-wms
+npm start
+```
+
+- **App:** open http://localhost:4300 in Chrome, which was used for testing.
+- **Tests:** run `npm test`. It takes about 15 minutes.
+
+## What is in here
+
+Three.js, which draws the 3D floor, is included in `public/vendor`.
 
 - `wms.mjs`: the rules. Stock changes only by adding to the `moves` ledger.
 - `demo.mjs`: simulated workers, the planner, and the first demo warehouse.
@@ -87,3 +103,17 @@ cd video && npm install && node record.mjs && npm run render
 ```
 
 `record.mjs` replays the sample day in the simulator, so every number in the video comes from a real run. The captions in `src/index.jsx` are typed by hand: check them against what `record.mjs` prints. The result is `video/out/boxy-6-vs-12.mp4`.
+
+## License
+
+Copyright (C) 2026 Alain Matar (AI Supply Chain Lab)
+
+BOXY WMS is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License, version 3, as published by the Free Software Foundation. See [LICENSE](LICENSE) for the full text.
+
+BOXY WMS is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+If you run a modified version of BOXY WMS as a network service, the AGPL requires you to offer your users the source code of that version.
+
+For a commercial license without the AGPL terms, contact AI Supply Chain Lab.
+
+Three.js (MIT) and IBM Plex Sans (SIL Open Font License) keep their own licenses, in `public/vendor/THREE-LICENSE` and `public/IBM-PLEX-LICENSE`.
