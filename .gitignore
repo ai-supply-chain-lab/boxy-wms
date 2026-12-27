@@ -1,0 +1,5 @@
+data/
+node_modules/
+video/out/
+carousel/
+.DS_Store

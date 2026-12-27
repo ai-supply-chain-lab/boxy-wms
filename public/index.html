@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOXY WMS</title>
+<link rel="icon" href="/logo.svg">
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{ "imports": { "three": "/vendor/three.module.js" } }</script>
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="/logo.svg" alt=""><span><b>BOXY</b><small>Warehouse simulator</small></span></div>
+  <nav aria-label="Main"><a href="#floor">Floor</a><a href="#plan">Plan</a><a href="#loading" hidden>Loading</a><a href="#orders">Orders</a><a href="#stock">Stock</a><a href="#scan">Scan</a><a href="#data">Data</a></nav>
+  <label><span>Warehouse</span> <select id="site"><option value="bulk">Your building</option><option value="demo">First demo, saved stock</option><option value="real">Your own data</option></select></label>
+  <label><span>Working as</span> <select id="user"></select></label>
+</header>
+<p id="toast" role="status"></p>
+<main>
+  <section id="floor">
+    <h1>Warehouse floor</h1>
+    <p class="lead">Simulated workers move goods from truck to truck. The number over a worker is the job, as in the route below. Grey workers are waiting.</p>
+    <div class="bar">
+      <button id="toggle" class="primary">Start shift</button>
+      <label>Workers <input id="crew" type="number" min="1" max="50"></label>
+      <label>Orders <input id="orderCount" type="number" min="10" max="1000"></label>
+      <label>Orders per trip <input id="cart" type="number" min="1" max="12"></label>
+      <label>8 hours takes <select id="pace"><option value="10">48 minutes</option><option value="60">8 minutes</option><option value="240">2 minutes</option></select></label>
+      <span id="books" class="tag"></span>
+      <button id="fresh" hidden>New shift</button>
+      <button id="reset" class="quiet">Reset demo</button>
+    </div>
+    <div class="split">
+      <div>
+        <div class="mapwrap"><div id="views" role="group" aria-label="Camera"><button class="small" data-view="drone" aria-pressed="false">Drone flight</button><button class="small" data-view="all">Whole floor</button><button class="small" data-view="racks">Racks</button><button class="small" data-view="packing">Packing</button><button class="small" data-view="staging" hidden>Staging</button><button class="small" data-view="trucks">Trucks</button><button class="small" id="full">Full screen</button></div><div id="signs" aria-hidden="true"></div><canvas id="map" tabindex="0" role="img" aria-label="The warehouse in 3D. Use the arrow keys to choose a bin and see what is in it." aria-describedby="mapText"></canvas><p id="mapText" hidden></p></div>
+        <p class="legend"><span><i class="k fill"></i>Stock</span><span><i class="k held"></i>Promised to orders</span><span><i class="k count"></i>Being counted</span><span><i class="k w"></i>Working, numbered by job</span><span><i class="k w counting"></i>Counting</span><span><i class="k w idle"></i>Waiting for work</span><span><i class="k w break"></i>On break</span><span>Cartons on a cart are orders being picked</span><span>Drag to turn, pinch or Ctrl and scroll to zoom</span></p>
+      </div>
+      <aside><div id="kpi" class="card"></div><div id="bin" class="card" aria-live="polite"></div><div class="card"><h2>Needs attention</h2><div id="attention"></div></div></aside>
+    </div>
+    <ol id="flow" class="card" style="padding:0"></ol>
+  </section>
+  <section id="plan">
+    <h1>Crew planner</h1>
+    <p class="lead">How many workers does a day need? Describe the day and the building. Set how many orders must leave on time. The planner finds the smallest crew that does it, with carts and without, and what it costs.</p>
+    <div class="planner"><form id="planForm" class="card">
+      <h2>Service and cost</h2>
+      <div class="fields" id="goalFields"></div>
+      <h2>The day</h2>
+      <div class="fields" id="shiftFields"></div>
+      <details id="house"><summary>Your building <span class="tag"></span></summary>
+        <p><button type="button" data-shape="pallets">Pallets and shelves</button> <button type="button" data-shape="shelves">Shelves only</button></p>
+        <div class="fields" id="houseFields"></div>
+        <p class="muted" id="houseInfo"></p>
+        <button type="button" id="build">Show it on the floor</button></details>
+      <details><summary>Tables, doors and trucks <span class="tag"></span></summary><div class="fields" id="siteFields"></div></details>
+      <details><summary>If a day goes wrong <span class="tag"></span></summary><div class="fields" id="troubleFields"></div></details>
+      <details><summary>How long each job takes <span class="tag"></span></summary><p class="muted">These are starting guesses. Time a few real jobs and enter your own numbers.</p><div class="fields" id="timeFields"></div></details>
+      <p class="muted" id="mixNote"></p>
+      <button type="button" class="quiet" id="usual">Back to usual settings</button>
+      <div class="runbar"><button type="button" id="today">Test today's crew</button>
+        <button class="primary" id="findCrew">Find the right crew</button>
+        <button type="button" id="mix">Find the cheapest mix</button>
+        <button type="button" id="trouble">See what a bad day does</button></div>
+    </form>
+    <div class="answers"><div id="running" class="card" hidden></div>
+      <div id="runs" hidden></div>
+      <p id="stale" hidden></p>
+      <div id="planResult"><div class="card empty">No plan yet. Press Find the right crew to run the same 40 simulated days with different crew sizes and compare them.</div></div></div></div>
+  </section>
+  <section id="loading">
+    <h1>Loading plan</h1>
+    <p class="lead">Which orders leave on which truck, and what is still missing. Pallets go on in the order shown, with the last stop first, so the first stop comes off first.</p>
+    <form id="moveForm" class="bar" hidden><label>Move order <input id="moveOrder" type="number" min="1" required></label><label>to <select id="moveTruck"></select></label><button>Move</button></form>
+    <p class="legend"><span><i class="k p-loaded"></i>On the truck</span><span><i class="k p-staged"></i>In its lane</span><span><i class="k p-wrapped"></i>Wrapped, or being filled</span><span><i class="k p-planned"></i>Planned</span><span><i class="k p-free"></i>Free space</span></p>
+    <div id="noTruck"></div>
+    <div id="loadPlans" class="loads"></div>
+  </section>
+  <section id="orders">
+    <h1>Orders</h1>
+    <p class="lead">Customer orders leave the building. Deliveries come in.</p>
+    <div class="bar"><button data-new="out" class="primary">New customer order</button><button data-new="in">New delivery</button></div>
+    <div class="bar find"><label>Search <input id="orderFind" type="search" placeholder="Order, customer, supplier or product code"></label><label>Status <select id="orderStatus"><option value="">All</option></select></label></div>
+    <p id="orderCountLine" class="muted" role="status"></p>
+    <h2>Customer orders</h2><div id="out" class="scroll" tabindex="0" role="region" aria-label="Customer orders"></div>
+    <h2>Deliveries</h2><div id="in" class="scroll" tabindex="0" role="region" aria-label="Deliveries"></div>
+  </section>
+  <section id="stock"><h1>Stock</h1><p class="lead">What is in the building, what is promised to orders, and what is still free to sell. Goods at the dock, being packed, on hold or being counted are in the building but not free.</p>
+    <div class="bar find"><label>Search <input id="stockFind" type="search" placeholder="Product code, name or home bin"></label><label>Sort by <select id="stockSort"><option value="">Product</option><option value="free">Least free first</option><option value="qty">Most in the building</option></select></label></div>
+    <p id="stockCountLine" class="muted" role="status"></p>
+    <div id="products" class="scroll" tabindex="0" role="region" aria-label="Stock"></div></section>
+  <section id="data">
+    <h1>Your data</h1>
+    <p class="lead">Load days your warehouse really worked, describe the building, and replay one. The files stay on this computer, apart from the demo.</p>
+    <div class="planner"><div class="stack">
+      <form id="fileForm" class="card">
+        <h2>1. Choose your files</h2>
+        <div class="files">
+          <label>Order lines<input type="file" name="orders" accept=".csv,.txt,text/csv" required></label>
+          <label>Deliveries, optional<input type="file" name="deliveries" accept=".csv,.txt,text/csv"></label>
+          <label>Stock before the day, optional<input type="file" name="stock" accept=".csv,.txt,text/csv"></label>
+        </div>
+        <details><summary>What the files need</summary>
+          <p class="muted">CSV files with headings in the first row. Other columns are ignored, so leave customer names out.</p>
+          <ul class="muted"><li><b>Order lines:</b> order, date, product, quantity. Add the time to the date or in its own column. Without a time, the order waits at opening. <a href="/sample/orders.csv" download>Sample</a></li>
+          <li><b>Deliveries:</b> delivery, date, product, quantity. <a href="/sample/deliveries.csv" download>Sample</a></li>
+          <li><b>Stock:</b> product, quantity, and bin if you have it. <a href="/sample/stock.csv" download>Sample</a></li></ul>
+        </details>
+        <div class="actions"><button class="primary">Check files</button><button type="button" id="useSample">Try made-up files</button></div>
+      </form>
+      <form id="dayForm" class="card" hidden>
+        <h2>2. Describe the day</h2>
+        <div class="fields"><label>Day to replay<select name="day" required></select></label><label>Shift starts at<input name="opens" type="time" value="07:00" required></label></div>
+        <h2>Your building</h2>
+        <div class="fields" id="layoutFields"></div>
+        <p class="muted" id="binCount"></p>
+        <button class="primary">Open this day</button>
+        <p class="muted">Then come back here to compare it with what happened.</p>
+      </form>
+      <form id="compareForm" class="card" hidden>
+        <h2>3. Compare with what happened</h2>
+        <p class="muted" id="compareDay"></p>
+        <div class="fields">
+          <label>Workers that day<input name="crew" type="number" min="1" max="50" required></label>
+          <label>Orders shipped<input name="shipped" type="number" min="1" max="1000000" required></label>
+          <label>Hours worked, without breaks<input name="hours" type="number" min="0.1" max="10000" step="any" required></label>
+          <label>Last order loaded at<input name="finish" type="time" required></label>
+        </div>
+        <p class="muted">For hours, add up everyone's time until the last order was loaded.</p>
+        <button class="primary">Compare</button>
+      </form>
+    </div>
+    <div class="stack" aria-live="polite"><div id="compareResult"></div><div id="dataResult" class="stack"></div></div></div>
+  </section>
+  <section id="scan"><div class="gun card" id="gun"></div></section>
+</main>
+<dialog id="dialog"><form method="dialog"></form></dialog>
+</body>
+</html>
