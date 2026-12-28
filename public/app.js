@@ -393,10 +393,16 @@ function showRuns() {
 }
 // ---- whether a one-time cost pays for itself, and the five steps that lead there
 const whole = (run) => { try { return { ...outcome(run.kind, run.answer), setup: run.setup } } catch { return null } } // null: a run that cannot be read
-const payable = () => { const list = runsOf(runsKey()).filter(whole), base = list.find((r) => r.base); return { base, others: base ? list.filter((r) => r !== base) : [] } }
+// A bad-day check is no normal shift, so it cannot be paid back.
+const payable = () => { const list = runsOf(runsKey()).filter(whole), base = list.find((r) => r.base); return { base, others: base ? list.filter((r) => r !== base && r.kind !== 'trouble') : [] } }
 const SHIFTS = GOALS.year[0], onceOf = (r) => (Number.isFinite(r.once) && r.once > 0 ? r.once : 0)
 const shiftsAYear = () => { const n = read(`shifts:${runsKey()}`); return Number.isInteger(n) && n > 0 && n <= 1100 ? n : SHIFTS }
 const howLong = (months) => (months <= 1 ? 'a month or less' : months <= 24 ? `about ${Math.ceil(months)} months` : months <= 240 ? `about ${(months / 12).toFixed(1)} years` : 'more than 20 years')
+// What sets a run apart from the baseline, so that two runs of as many people can be told apart.
+function changesOf(run, base) {
+  const [now, before] = [run, base].map((r) => ({ ...DEFAULTS, ...safe(r.setup) })), keys = differ(now, before, Object.keys(safe(run.setup)).filter((k) => k !== 'have'))
+  return keys.length ? `${told(keys[0], before[keys[0]], now[keys[0]])}${keys.length > 1 ? ` and ${keys.length - 1} more` : ''}` : 'same settings'
+}
 let paying = null // the run in the payback form
 function showPayback() {
   const { base, others } = payable(), form = $('payback').elements, run = others.find((r) => r.at === paying) ?? others.find(onceOf) ?? others[0]
@@ -405,23 +411,24 @@ function showPayback() {
   if (paying !== run.at || document.activeElement !== form.once) form.once.value = onceOf(run) || ''
   if (document.activeElement !== form.shifts) form.shifts.value = shiftsAYear()
   paying = run.at
-  show(form.run, others.map((r) => { const o = whole(r); return `<option value="${r.at}">${KINDS[r.kind].name}${o.crew === null ? '' : `, ${esc(people(o.crew))}`}, ${new Date(r.at).toLocaleString('en', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</option>` }).join(''))
+  show(form.run, others.map((r) => { const o = whole(r); return `<option value="${r.at}">${KINDS[r.kind].name}${o.crew === null ? '' : `, ${esc(people(o.crew))}`}, ${esc(changesOf(r, base))}, ${new Date(r.at).toLocaleString('en', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</option>` }).join(''))
   form.run.value = run.at
   const once = onceOf(run), { why, other, save, months } = payback(whole(run), whole(base), once, shiftsAYear())
   const WHY = {
-    bad: 'A bad-day check is not a normal shift. Compare two runs of the other kinds.',
-    short: 'This setup does not reach the target, so a lower cost is not a saving.',
+    bad: 'Your baseline is a bad-day check, not a normal shift. Set another run as the baseline.',
+    short: 'This setup does not reach the target, so its cost says nothing about a saving.',
     base: 'The baseline has no crew that is enough, so there is no cost to compare with. Press Test today\'s crew and set that run as the baseline.',
-    fewer: 'This setup ships clearly fewer orders than the baseline, so a lower cost is not a saving.',
+    fewer: 'This setup ships clearly fewer orders than the baseline. That is less work, so the costs cannot be compared.',
     other: other && `The two runs do not describe the same work at the same prices. Different: ${other.map((k) => told(k, whole(base).setup[k] ?? DEFAULTS[k], whole(run).setup[k] ?? DEFAULTS[k])).join('; ')}.`,
   }
   const head = why ? 'No answer for this pair' : save > 0 ? (months ? `Pays back in ${howLong(months)}` : `Saves ${money(save)} a year`) : save < 0 ? `Costs ${money(-save)} more a year` : 'Costs the same to run'
-  const text = why ? WHY[why] : save > 0 ? (months ? `It saves ${money(save)} a year against your baseline, for ${money(once)} once.` : 'Enter the one-time cost to see how long it takes to pay back.') : 'There is no saving to pay back a one-time cost. It would need another reason, such as more days on target.'
+  const gain = save > 0 && `It saves ${money(save / shiftsAYear())} a shift against your baseline of ${people(whole(base).crew)}, or ${money(save)} a year`
+  const text = why ? WHY[why] : save > 0 ? (months ? `${gain}, for ${money(once)} once.` : `${gain}. Enter the one-time cost to see how long it takes to pay back.`) : 'There is no saving to pay back a one-time cost. It would need another reason, such as more days on target.'
   show($('paid'), `<h3>${esc(head)}</h3><p>${esc(text)}</p><p class="muted">Cost a shift already has workers and packing tables in it${S.sim.bulk ? ', and forklifts, shelves, racks, floor space and carrier trucks' : ''}. Enter only what comes on top, such as installation, software or training. The rates are guesses until you enter your own.</p>`)
 }
 $('payback').onsubmit = (e) => e.preventDefault()
 $('payback').oninput = ({ target: i }) => {
-  if (!i.validity.valid) return i.reportValidity()
+  if (!i.validity.valid) { show($('paid'), `<h3>No answer yet</h3><p>${i.name === 'once' ? 'Enter a one-time cost from $0 to $1,000,000,000, or leave it empty.' : 'Enter a whole number of shifts from 1 to 1,100.'}</p>`); return } // an old answer must not stand beside a new number
   const key = runsKey()
   if (i.name === 'run') paying = Number(i.value)
   if (i.name === 'shifts') keep(`shifts:${key}`, Number(i.value))
@@ -435,7 +442,7 @@ function guide() {
     ['Recreate your warehouse', 'data', filed ? 'dayForm' : 'fileForm', !!real, filed ? 'Your files are in. Describe the building on the Data page and press Open this day.' : runs.length ? 'These answers use made-up orders. Load your own order lines and describe your building.' : 'Load your order lines and describe the building, or try the made-up files. To look around first, go straight to step 3.'],
     ['Check it against a real day', 'data', 'compareForm', !!real && !!actual[real.day], real ? 'Enter what really happened that day and press Compare.' : 'This needs a day from your files, so do step 1 first.'],
     ['Try changes', 'plan', 'planForm', runs.length > 1, runs.length ? 'Change people, equipment or hours, and run it again.' : 'Enter the workers you have today and press Test today\'s crew. Then change something and run it again.'],
-    ['Compare with your baseline', 'plan', 'runs', others.length > 0, runs.length ? 'Press Set as baseline on the run that is closest to today.' : 'This needs a run or two from step 3.'],
+    ['Compare with your baseline', 'plan', 'runs', others.length > 0, base ? 'Run another setup to compare with your baseline.' : runs.length ? 'Press Set as baseline on the run that is closest to today.' : 'This needs a run or two from step 3.'],
     ['Decide if it pays back', 'plan', 'payback', others.some((r) => onceOf(r) && !payback(whole(r), whole(base), onceOf(r), shiftsAYear()).why), others.some(onceOf) ? 'Pick a setup that reaches the target, with the same work and prices as your baseline.' : others.length ? 'Enter the one-time cost of a setup under Does it pay back?' : 'This needs a baseline and another run.'],
   ]
   const last = steps.findLastIndex(([, , , done]) => done), after = steps.findIndex(([, , , done], i) => i > last && !done), now = runs.length === 1 ? 2 : after < 0 ? steps.findIndex(([, , , done]) => !done) : after
