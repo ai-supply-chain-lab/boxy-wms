@@ -176,7 +176,7 @@ export function openWms(file = ':memory:') {
   const truckOf = (id) => get('SELECT * FROM loads WHERE order_id = ?', id)
   const addPallet = (truck, party, orderId, qty, status) => Number(run('INSERT INTO pallets(truck,party,order_id,qty,status) VALUES(?,?,?,?,?)', truck, party, orderId, qty, status).lastInsertRowid)
 
-  // A packed order's cartons join the pallet for its customer. A full one is closed and the next one started.
+  // A packed order's cartons join the pallet for its customer. A full one is closed and the next one started. Returns the loose units put on it.
   function stack(id) {
     const load = truckOf(id)
     if (!load) return
@@ -188,6 +188,7 @@ export function openWms(file = ':memory:') {
     if (p && p.qty + units > outPallet()) { run("UPDATE pallets SET status = 'built' WHERE id = ?", p.id); p = null }
     if (p) run('UPDATE pallets SET qty = qty + ? WHERE id = ?', units, p.id)
     run('UPDATE loads SET pallet = ? WHERE order_id = ?', p?.id ?? addPallet(load.truck, party, null, units, 'open'), id)
+    return units
   }
   // What the orders planned on each truck need: full pallets, and loose units per customer.
   const split = (cap, qty) => { let full = 0; while (pallet() && qty > cap) { qty -= Math.min(qty, pallet()); full++ } return { full, units: qty } }
@@ -367,8 +368,8 @@ export function openWms(file = ':memory:') {
       // An order never leaves in part. What is on board of an unfinished one comes off again.
       run("UPDATE pallets SET status = 'staged' WHERE truck = ? AND status = 'loaded' AND order_id IN (SELECT id FROM orders WHERE status <> 'shipped')", t.id)
       for (const o of all("SELECT o.id, o.party, l.pallet, p.qty FROM loads l JOIN orders o ON o.id = l.order_id JOIN pallets p ON p.id = l.pallet WHERE l.truck = ? AND p.status = 'loaded' AND o.status <> 'shipped'", t.id)) {
-        run('UPDATE loads SET pallet = NULL WHERE order_id = ?', o.id); stack(o.id)
-        run('UPDATE pallets SET qty = qty - (SELECT qty FROM pallets WHERE id = (SELECT pallet FROM loads WHERE order_id = ?1)) WHERE id = ?2', o.id, o.pallet)
+        run('UPDATE loads SET pallet = NULL WHERE order_id = ?', o.id)
+        run('UPDATE pallets SET qty = qty - ? WHERE id = ?', stack(o.id), o.pallet)
       }
     },
     cancelOrder(user, p) {

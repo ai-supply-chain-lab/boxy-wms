@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createApp } from './server.mjs'
-import { compareDay, createSim, planCrew, planToday, planTrouble } from './demo.mjs'
+import { PACES, compareDay, createSim, planCrew, planToday, planTrouble } from './demo.mjs'
 import { openWms } from './wms.mjs'
 import { DEFAULTS, against, outcome } from './public/settings.js'
 import { checkFiles, openDay, seedDay, summary } from './yours.mjs'
@@ -30,6 +30,28 @@ test('other ways to write the same file give the same result', () => {
   same('Customer,Order,Date,Product,Quantity\n"Two\nlines, and a ""quote""",1,2026-04-23T13:05:00.000Z,A1,2\nx,2,2026-04-03T00:30,B2,1')
 })
 
+test('a number used on two dates is reported, and counts on the first', () => {
+  const { reports: [r], days } = load('1,2026-03-02 08:00,A1,5\n1,2026-03-03 08:00,A1,7\n2,2026-03-03 09:00,A1,1')
+  assert.equal(r.split, 1); assert.deepEqual(days.map((d) => [d.day, d.orders.length]), [['2026-03-02', 1], ['2026-03-03', 1]])
+  assert.equal(load('1,2026-03-02 08:00,A1,5\n1,2026-03-02 09:00,A2,7').reports[0].split, 0)
+})
+test('every speed gives the same result as the planner, and people walk smoothly', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const csv = (name) => readFileSync(new URL(`sample/${name}.csv`, import.meta.url), 'utf8')
+  const real = openDay(checkFiles({ orders: csv('orders'), deliveries: csv('deliveries'), stock: csv('stock') }), { ...LAYOUT, aisles: 6, bays: 12, levels: 2, day: '2026-03-05' })
+  const expected = start(real, { crew: 12 }); expected.sim.advance(1e6)
+  for (const pace of PACES) {
+    const { sim } = start(real, { crew: 12 }); let before = null, most = 0
+    sim.run(pace)
+    while (!sim.over()) {
+      t.mock.timers.tick(100)
+      const { workers, clock } = sim.view()
+      if (pace === 10 && clock < 3600) { before?.forEach((b, i) => { most = Math.max(most, Math.hypot(workers[i].x - b.x, workers[i].y - b.y) / 12.5) }); before = workers }
+    }
+    assert.deepEqual(sim.result(), expected.sim.result())
+    if (pace === 10) assert.ok(most > 0 && most <= DEFAULTS.walk + 1e-6, `${most} metres in one second`)
+  }
+})
 test('files that cannot be read say why', () => {
   assert.throws(() => load('1,03/04/2026,A1,2'), /two ways/)
   assert.throws(() => load('1,23/04/2026,A1,2\n2,04/23/2026,A1,2'), /two ways/)

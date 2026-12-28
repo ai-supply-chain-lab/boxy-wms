@@ -5,7 +5,7 @@ Use only the made-up files in `sample/`, never real data. Last confirmed 27 Dece
 ## Start and test
 
     npm start    # http://localhost:4300, needs Node 24
-    npm test     # 111 tests, 111 pass. Takes 12 to 14 minutes
+    npm test     # 118 tests, 118 pass. Takes about 15 minutes
 
 While the app runs, `curl localhost:4300/api/audit` must answer `[]`: every unit matches the ledger.
 
@@ -24,6 +24,8 @@ Loading the files again must give the same figures, not double them.
 | Stock | 160 | 160 | 0 | 9,947 |
 
 March 5 has 420 orders and 4,244 units.
+
+On the floor, 6 workers and 12 workers both end that day on 389 orders shipped, at every speed.
 
 ## Expected results
 

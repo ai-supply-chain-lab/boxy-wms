@@ -52,6 +52,18 @@ test('an order never leaves in part: its loaded pallets come off when the truck 
   assert.equal(status(w, id), 'shipped')
   clean(w)
 })
+test('orders that shared a loaded pallet but did not leave each take off only their own units', () => {
+  const w = open(9), ids = [order(w, 'Ann', 485), order(w, 'Ann', 487), order(w, 'Ann', 6)]; plan(w)
+  for (const id of ids) { pickAll(w, id); if (status(w, id) !== 'packed') act(w, 'pack', { order: id }) }
+  act(w, 'truck', { truck: 1, to: 'loading' })
+  const shared = pallets(w).find((p) => p.status === 'open')
+  assert.equal(shared.qty, 5 + 7 + 6)
+  move(w, shared.id, 'built', 'wrapped', 'staged', 'loaded') // the full pallets of the first two stay behind
+  assert.deepEqual(ids.map((id) => status(w, id)), ['packed', 'packed', 'shipped'])
+  act(w, 'truck', { truck: 1, to: 'gone' })
+  assert.equal(pallets(w).find((p) => p.id === shared.id).qty, 6)
+  clean(w)
+})
 test('cancelling takes an order off its pallet, and a truck never takes more than it holds', () => {
   const w = open(), [a, b] = [order(w, 'Ann', 5), order(w, 'Ann', 6)]; plan(w)
   for (const id of [a, b]) { pickAll(w, id); act(w, 'pack', { order: id }) }
