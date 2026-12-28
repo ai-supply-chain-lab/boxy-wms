@@ -6,7 +6,12 @@ All data in the demo is fictional. The app runs on your computer and sends nothi
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 24 or later and Git. There is nothing to install or build.
+You need a computer with [Node.js](https://nodejs.org) 24 or later. You don't write any code, and there is nothing else to install.
+
+1. On the [project page](https://github.com/ai-supply-chain-lab/boxy-wms), press **Code**, then **Download ZIP**, and unzip it.
+2. Open a terminal in the unzipped folder, type `npm start` and press Enter. Keep that window open.
+
+If you use Git:
 
 ```bash
 git clone https://github.com/ai-supply-chain-lab/boxy-wms.git
@@ -16,6 +21,14 @@ npm start
 
 - **App:** open http://localhost:4300 in Chrome, which was used for testing.
 - **Tests:** run `npm test`. It takes about 15 minutes.
+
+## Run the day from the LinkedIn post
+
+1. Open **Data** and press **Try made-up files**.
+2. Press **Open this day**. Thursday, March 5, 2026 and its building are already filled in.
+3. Set **Workers** to 12, choose how long the 8 hours should take, and press **Start shift**. It ends on 389 orders shipped.
+4. Press **Start day again**, set **Workers** to 6 and start. It also ends on 389.
+5. For the 40 days, open **Plan**, enter 6 under **Workers you have today** and press **Test today's crew**: 31 of 40 days on target. With 7 it is 37, and with 12 it is 39.
 
 ## What is in here
 

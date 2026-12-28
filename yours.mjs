@@ -105,18 +105,19 @@ function readFile(kind, text) {
 // One entry per order, on the day of its first line. The same product twice on one order becomes one line.
 function group({ accepted, report }) {
   const groups = new Map()
-  const over = []
+  const over = [], split = new Set() // numbers found on more than one date
   let merged = 0, lost = 0
   for (const r of accepted) {
     const g = groups.get(r.id) ?? groups.set(r.id, { id: r.id, day: r.day, at: r.at, lines: new Map() }).get(r.id)
     const total = (g.lines.get(r.product) ?? 0) + r.quantity
     if (total > MAX_QTY) { over.push({ line: r.line, reason: `Takes ${r.product.slice(0, 30)} on this ${report.name === FILES.orders.name ? 'order' : 'delivery'} to more than ${MAX_QTY.toLocaleString('en')} units` }); lost += r.quantity; continue }
+    if (r.day !== g.day) split.add(r.id)
     if (r.day < g.day || (r.day === g.day && r.at < g.at)) Object.assign(g, { day: r.day, at: r.at })
     if (g.lines.has(r.product)) merged++
     g.lines.set(r.product, total)
   }
   const problems = [...report.problems, ...over].sort((a, b) => a.line - b.line).slice(0, SHOWN)
-  return { report: { ...report, accepted: report.accepted - over.length, rejected: report.rejected + over.length, units: report.units - lost, problems, merged }, days: Map.groupBy([...groups.values()].map((g) => ({ ...g, lines: [...g.lines] })), (g) => g.day) }
+  return { report: { ...report, accepted: report.accepted - over.length, rejected: report.rejected + over.length, units: report.units - lost, problems, merged, split: split.size }, days: Map.groupBy([...groups.values()].map((g) => ({ ...g, lines: [...g.lines] })), (g) => g.day) }
 }
 
 export function checkFiles(texts) {

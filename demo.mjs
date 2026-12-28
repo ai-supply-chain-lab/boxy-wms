@@ -311,7 +311,8 @@ export function createSim(wms, seedNumber = DAYS[0], real = null, house = null) 
 
   function step(w, seconds) {
     const end = clock + seconds
-    const spend = (kind, s) => { w.spent[w.job?.type === 'break' ? 'break' : kind] += s; seconds -= s; if (w.job?.type === 'refill') refillTime += s; if (w.riding) liftTime += s }
+    if (timer && !house) w.trail = [[clock, w.x, w.y]] // where to draw them between steps
+    const spend = (kind, s) => { w.spent[w.job?.type === 'break' ? 'break' : kind] += s; seconds -= s; if (w.job?.type === 'refill') refillTime += s; if (w.riding) liftTime += s; if (timer && !house) w.trail.push([end - seconds, w.x, w.y]) }
     while (seconds > 1e-9) {
       if (!w.job && !(noWork && w.lift === null && !w.cart.size && !(w.breaks[0]?.at <= clock))) {
         w.job = nextJob(w)
@@ -385,7 +386,16 @@ export function createSim(wms, seedNumber = DAYS[0], real = null, house = null) 
   const freeBots = () => db.exec("UPDATE tasks SET user = NULL WHERE status = 'open' AND user LIKE 'Bot%'")
   function reset() {
     clearInterval(timer); timer = null
-    cfg = null; workers = []; clock = 0; deskAt = 0; due = []; busyOrders = new Set(); busyLines = new Map(); trucks = []; tableTime = 0; cache.clear(); lost.clear(); blocked.clear(); waited.clear(); refillTime = liftTime = planned = 0; busyPallets.clear(); today = null; last = null
+    cfg = null; workers = []; clock = 0; deskAt = 0; due = []; busyOrders = new Set(); busyLines = new Map(); trucks = []; tableTime = 0; owed = lag = 0; cache.clear(); lost.clear(); blocked.clear(); waited.clear(); refillTime = liftTime = planned = 0; busyPallets.clear(); today = null; last = null
+  }
+  // Every speed takes the same steps as the planner, so the speed never changes the result.
+  const STEP = house ? 1 : 10
+  let owed = 0, lag = 0 // seconds not worked yet, and how far the picture is behind the clock, so people walk smoothly through a long step
+  const seenAt = (w) => {
+    const at = clock - lag, i = lag && w.trail ? w.trail.findIndex(([t]) => t >= at) : -1
+    if (i < 1) return i ? w : { x: w.trail[0][1], y: w.trail[0][2] }
+    const [t, x, y] = w.trail[i - 1], [t2, x2, y2] = w.trail[i], part = (at - t) / (t2 - t)
+    return { x: x + (x2 - x) * part, y: y + (y2 - y) * part }
   }
   freeBots(); reset()
 
@@ -415,8 +425,9 @@ export function createSim(wms, seedNumber = DAYS[0], real = null, house = null) 
     },
     // Moves the shift forward. Small steps keep workers in time with each other, and a forklift covers 25 metres in ten seconds.
     advance(seconds) {
+      lag = 0
       while (seconds > 1e-9 && !sim.over()) {
-        const s = Math.min(seconds, house ? 1 : 10, cfg.hours * 3600 - clock)
+        const s = Math.min(seconds, STEP, cfg.hours * 3600 - clock)
         if (clock >= deskAt) { office(30); deskAt = clock + 30 }
         for (const w of workers) step(w, s)
         clock += s; seconds -= s
@@ -428,7 +439,13 @@ export function createSim(wms, seedNumber = DAYS[0], real = null, house = null) 
       if (!PACES.includes(speed)) throw new WmsError('Unknown speed')
       pace = speed
       clearInterval(timer)
-      timer = sim.over() ? null : setInterval(() => sim.advance(pace / 10), 100)
+      timer = sim.over() ? null : setInterval(() => {
+        owed += pace / 10
+        const now = owed - (owed % STEP)
+        if (now) sim.advance(now)
+        owed -= now
+        lag = house || sim.over() ? 0 : STEP - owed
+      }, 100)
     },
     pause() { clearInterval(timer); timer = null },
     result() {
@@ -450,7 +467,7 @@ export function createSim(wms, seedNumber = DAYS[0], real = null, house = null) 
     view: () => ({
       on: !!timer, pace, clock, cfg, map, bulk: house && { pallet: house.pallet, carton: house.carton }, real: real && { day: real.day, id: real.id, opens: real.opens, orders: real.due.filter((o) => o.kind === 'out').length, hasStock: real.hasStock, hasDeliveries: real.hasDeliveries },
       site: cfg && { tables: tables.filter((t) => t > clock + 1e-6).length, doors: atDoors().length, queue: q("SELECT count(*) n FROM orders WHERE kind = 'in' AND status = 'open'").get().n - atDoors().length, truckLeaves: truckLeaves() }, over: !!cfg && sim.over(), result: cfg && sim.result(),
-      workers: workers.map((w) => ({ name: w.name, x: w.x, y: w.y, type: w.job?.starts > clock + 1e-6 ? 'idle' : w.job?.type ?? 'idle', cart: w.cart.size, orders: [...w.cart], held: w.held, pallet: !!w.hauls || !!w.job?.hauling?.(), lift: w.riding ? w.lift : null, rack: w.job && !w.job.path.length ? atRack(w) : null })),
+      workers: workers.map((w) => ({ name: w.name, x: seenAt(w).x, y: seenAt(w).y, type: w.job?.starts > clock + 1e-6 ? 'idle' : w.job?.type ?? 'idle', cart: w.cart.size, orders: [...w.cart], held: w.held, pallet: !!w.hauls || !!w.job?.hauling?.(), lift: w.riding ? w.lift : null, rack: w.job && !w.job.path.length ? atRack(w) : null })),
     }),
   }
   return sim
@@ -726,7 +743,7 @@ export async function planTrouble(input, real = null, bulk = false) {
   const changes = [
     ...(real ? [] : [['peak', cfg.peak, { orders: Math.ceil(cfg.orders * (1 + cfg.peak / 100)) }]]), // a real day's orders are what they were
     ...(bulk ? [['broken', cfg.broken, { forklifts: cfg.forklifts - cfg.broken }]] : []),
-    ['delay', cfg.delay, { late: cfg.late + cfg.delay }],
+    ['delay', Math.min(cfg.delay, ALL.late[2] - cfg.late), { late: Math.min(cfg.late + cfg.delay, ALL.late[2]) }], // no later than the form allows
     ['slow', cfg.slow, Object.fromEntries(Object.keys(TIMES).map((k) => [k, paced(cfg, 1 + cfg.slow / 100)[k]]))],
   ].filter(([, n]) => n)
   const troubles = await Promise.all(changes.map(async ([what, n, change]) => {

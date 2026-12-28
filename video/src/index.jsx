@@ -6,7 +6,7 @@ import { placed, track } from './track.js'
 
 const W = 1080, H = 1350, FPS = 30, K = sizeIn(data.map)
 const SCENES = { hook: 135, race: 350, wait: 165, fix: 215, end: 105 }
-const INK = '#f3f7fa', SOFT = '#a9bccd', CYAN = '#5ee3f7', GOLD = '#f5b82e'
+const INK = '#f3f7fa', SOFT = '#a9bccd', CYAN = '#5ee3f7', GOLD = '#f5b82e' // as in the carousel: cyan is the crew of 6, gold the crew of 12
 const font = { fontFamily: "'IBM Plex Sans'", color: INK, fontWeight: 600, letterSpacing: '-0.02em', lineHeight: 1.08 }
 const ramp = (f, from, to, a = 0, b = 1, easing = Easing.inOut(Easing.cubic)) => interpolate(f, [from, to], [a, b], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing })
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
@@ -66,7 +66,7 @@ function Race() {
       }} />
       <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgb(5 13 21 / .82), rgb(5 13 21 / 0) 45%)' }} />
       <div style={{ ...font, position: 'absolute', left: 36, top: 30, fontSize: 54 }}>{crew} people</div>
-      <div style={{ ...font, position: 'absolute', left: 36, bottom: 74, fontSize: 132, color: d ? CYAN : GOLD, fontVariantNumeric: 'tabular-nums' }}>{shipped[d]}</div>
+      <div style={{ ...font, position: 'absolute', left: 36, bottom: 74, fontSize: 132, color: d ? GOLD : CYAN, fontVariantNumeric: 'tabular-nums' }}>{shipped[d]}</div>
       <div style={{ ...font, position: 'absolute', left: 36, bottom: 32, fontSize: 34, fontWeight: 500, color: SOFT, letterSpacing: 0 }}>orders shipped</div>
     </div>)}
     <Line from={100} to={156} y={1212} size={52}>09:00. 12 people are 69 orders ahead.</Line>
@@ -84,6 +84,19 @@ function Wait() {
   </AbsoluteFill>
 }
 
+// ---- daylight pictures for the carousel, one per frame
+const SHOTS = [
+  ['hero', 12, 1, [25, 22, 36], [0.5, 6.8, 0], 40],
+  ['wait', 12, 0, [17.6, 2.5, 13.8], [7.6, 2.55, 18.4], 38],
+  ['last', 6, 33, [24, 10, 54], [5.5, 6.8, 22], 34],
+  ['later', 6, 6, [27, 11, 38], [6.5, 6.6, 15], 38],
+  ['hero', 12, 6, [0, 40, 46], [0, 9.5, 0], 41],
+]
+function Stills() {
+  const [key, count, time, from, to, fov] = SHOTS[useCurrentFrame()]
+  return <Hall {...view} scale={2} samples={48} dark={false} pose={(s) => moment(key, count, ({ camera }) => shoot(camera, from, to, fov), 0, ({ hall }) => { if (key === 'last') hall.carrier.set(8, 1) })({ ...s, time })} />
+}
+
 const CUT = 95
 function Fix() {
   const f = useCurrentFrame(), orders = Math.round(ramp(f, CUT + 20, CUT + 60, 389, 404, Easing.out(Easing.quad)))
@@ -99,7 +112,7 @@ function Fix() {
       <Line y={96} size={76}>So I kept 6 people and moved the truck 30 minutes later.</Line>
       <Line from={20} y={960} size={190} color={CYAN} style={{ fontVariantNumeric: 'tabular-nums' }}>{orders}</Line>
       <Line from={20} y={1160} size={60}>orders shipped, not 389</Line>
-      <Line from={62} y={1234} size={60} color={GOLD}>+15 orders, 0 extra people</Line>
+      <Line from={62} y={1234} size={60}>+15 orders, 0 extra people</Line>
     </Sequence>
   </AbsoluteFill>
 }
@@ -117,4 +130,7 @@ function End() {
 
 const parts = [[SCENES.hook, Hook], [SCENES.race, Race], [SCENES.wait, Wait], [SCENES.fix, Fix], [SCENES.end, End]], length = parts.reduce((a, [n]) => a + n, 0)
 const Video = () => <AbsoluteFill style={{ background: '#050d15' }}>{parts.map(([n, Part], i) => <Sequence key={i} from={parts.slice(0, i).reduce((a, [m]) => a + m, 0)} durationInFrames={n}><Part /></Sequence>)}</AbsoluteFill>
-registerRoot(() => <Composition id="boxy" component={Video} width={W} height={H} fps={FPS} durationInFrames={length} />)
+registerRoot(() => <>
+  <Composition id="boxy" component={Video} width={W} height={H} fps={FPS} durationInFrames={length} />
+  <Composition id="stills" component={Stills} width={W} height={H} fps={FPS} durationInFrames={SHOTS.length} />
+</>)

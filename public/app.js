@@ -335,6 +335,11 @@ function keep(name, value) {
     unsaved[name] = value
   }
 }
+function forgetDays() {
+  const ofDays = (name) => /^(setup|runs|shifts):real:/.test(name)
+  for (const name of Object.keys(unsaved).filter(ofDays)) delete unsaved[name]
+  try { Object.keys(localStorage).filter(ofDays).forEach((name) => localStorage.removeItem(name)) } catch { /* blocked storage holds nothing */ }
+}
 const runsKey = () => (S.sim.real ? `${siteKey()}:${S.sim.real.id}` : siteKey()) // other files or another layout: other answers
 const remember = () => keep(`setup:${siteKey()}`, setup)
 const KINDS = {
@@ -727,6 +732,7 @@ function showData(d) {
   $('dayForm').oninput()
   const notes = [
     d.reports.some((r) => r.merged) && 'Some orders list a product twice. Those quantities were added together.',
+    ...d.reports.filter((r) => r.split).map((r) => `${r.name}: ${some(r.split, 'number')} on more than one date. Each counts as one, on its first date. If your numbers start again, make them different in the file, for example by adding the date.`),
     !d.hasStock && 'No stock file: the shelves start with exactly what the day\'s orders need, and nothing goes missing.',
     !d.hasDeliveries && 'No deliveries file: receiving and putting away are not simulated, so a real crew needs more people than this shows.',
     d.quiet && `${some(d.quiet, 'day')} with deliveries but no orders cannot be replayed.`,
@@ -762,7 +768,8 @@ $('useSample').onclick = async (e) => {
 $('dayForm').onsubmit = (e) => { e.preventDefault(); working(e.submitter, 'Opening…', async () => { await call('/api/day', layoutInput()); await refresh(); location.hash = '#floor' }) }
 $('dataResult').onclick = ({ target: t }) => {
   if (t.id === 'toDemo') working(t, 'Opening…', async () => { await call('/api/demo', { bulk: true }); await refresh(); location.hash = '#floor' })
-  if (t.id === 'forget' && confirm('Delete the loaded files from this app? Your original files are not touched.')) working(t, 'Deleting…', async () => { await call('/api/forget', {}); await refresh(); showData(null); toast('Your data is deleted') })
+  if (t.id === 'forget' && running) toast('Wait until the run on the Plan page has finished', true)
+  else if (t.id === 'forget' && confirm('Delete the loaded files, and the settings and runs of their days, from this app? Your original files are not touched.')) working(t, 'Deleting…', async () => { await call('/api/forget', {}); await refresh(); forgetDays(); showData(null); toast('Your data is deleted') })
 }
 
 // The demo and each real day are different buildings, so start their pages afresh.

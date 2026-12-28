@@ -26,6 +26,10 @@ test('losing the only forklift stops the bulk warehouse, and a problem set to ze
   const { troubles } = await planTrouble({ orders: 150, cart: 1, forklifts: 1, broken: 1, absent: 0, peak: 0, delay: 0, slow: 0 }, null, true)
   assert.deepEqual(troubles, [{ what: 'broken', n: 1, reached: 0, shipped: 0, need: null, limit: 'lifts' }])
 })
+test('deliveries that are already very late can only be delayed up to the latest the form allows', async () => {
+  const { troubles } = await planTrouble({ orders: 50, late: 400, delay: 120, absent: 0, peak: 0, slow: 0 })
+  assert.deepEqual(troubles.map((t) => [t.what, t.n]), [['delay', 80]])
+})
 test('a crew with nobody left ships nothing, and a normal day that falls short is said first', async () => {
   const { now, troubles: [absent] } = await planTrouble({ orders: 50, absent: 20, peak: 0, delay: 0, slow: 0 })
   assert.deepEqual([absent.reached, absent.shipped], [0, 0]); assert.ok(absent.need > 20 && absent.need <= now.crew + 20)
