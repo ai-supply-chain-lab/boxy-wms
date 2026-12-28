@@ -18,6 +18,7 @@
 </header>
 <p id="toast" role="status"></p>
 <main>
+  <div id="guide" role="navigation" aria-label="Five steps to a decision"></div>
   <section id="floor">
     <h1>Warehouse floor</h1>
     <p class="lead">Simulated workers move goods from truck to truck. The number over a worker is the job, as in the route below. Grey workers are waiting.</p>
@@ -65,6 +66,11 @@
     </form>
     <div class="answers"><div id="running" class="card" hidden></div>
       <div id="runs" hidden></div>
+      <form id="payback" class="card" hidden>
+        <h2>Does it pay back?</h2>
+        <div class="fields"><label>Setup to pay for<select name="run"></select></label><label>One-time cost, $<input name="once" type="number" min="0" max="1000000000" step="any" placeholder="0"></label><label>Shifts like this a year<input name="shifts" type="number" min="1" max="1100" step="1" required></label></div>
+        <div id="paid" role="status"></div>
+      </form>
       <p id="stale" hidden></p>
       <div id="planResult"><div class="card empty">No plan yet. Press Find the right crew to run the same 40 simulated days with different crew sizes and compare them.</div></div></div></div>
   </section>

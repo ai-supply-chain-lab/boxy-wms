@@ -75,6 +75,10 @@ This warehouse starts fresh when the app restarts. Every worker can drive a fork
 
 Traffic: a rack aisle, a gate, the way out of the forklift bay, the wrapping spot and a truck's lane are narrow, so a forklift needs one to itself while people can share. First come, first served. On the open floor a forklift stops for anyone walking or working in front of it, and everywhere one person works at a bay at a time. The time lost shows as "Held up by traffic". Forklifts also unload the delivery trucks, one at a truck. They pass each other freely on the open floor. Whoever has nothing to do goes to the break area, and whoever waits for a turn stands aside. The chargers for forklifts and hand scanners are only drawn: batteries never run low.
 
+**Does it pay back?** appears under your runs once there is a baseline and another run. Pick a run, enter its one-time cost and how many shifts like this a year has, and it shows the yearly saving and how long the cost takes to pay back. It gives the reason instead when the pair cannot be compared: the run misses the target, ships clearly fewer orders, or has other orders or prices. It is a simple payback: no interest, tax or upkeep.
+
+The five steps at the top of Floor, Plan and Data lead from your own files to that answer, and mark what is done.
+
 ## Replaying a real day
 
 Open Data, choose your files, describe the building and open a day. Workers then handle those exact orders and deliveries. Step 3 replays the day three times with your real crew size and compares orders shipped, hours and finish time with what happened. It also says whether that day can check your job times at all.

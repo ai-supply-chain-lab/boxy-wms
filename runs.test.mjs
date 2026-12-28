@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULTS, addRun, against, differ, outcome, safe } from './public/settings.js'
+import { DEFAULTS, addRun, against, differ, outcome, payback, safe } from './public/settings.js'
 
 test('settings read back from storage keep only known numbers in range', () => {
   assert.deepEqual(safe({ orders: 600, crew: 'abc', tables: 999, zz: 1, walk: NaN, hours: null }), { orders: 600 })
@@ -66,4 +66,25 @@ test('today\'s crew can be the baseline, even when it falls short', () => {
   assert.deepEqual([now.ok, now.crew, now.reached], [false, 5, 33])
   assert.deepEqual(against({ ok: true, crew: 7, cost: 2976, reached: 35, target: 98 }, now), { crew: 2, cost: 400, reached: 2, shipped: null })
   assert.equal(outcome('today', { ...about, now: { crew: 9, cart: 4, cost: 3376, reached: 36 } }).ok, true)
+})
+test('a one-time cost is paid back by what a setup saves in a year', () => {
+  const base = { ok: true, crew: 7, cost: 3000.4, reached: 36, target: 98, shipped: 390, setup: {} }, run = { ...base, crew: 6, cost: 2799.6 }
+  assert.deepEqual(payback(run, base, 25000, 250), { save: 50000, months: 6 }) // $3,000 - $2,800 = $200 a shift, 250 shifts
+  assert.deepEqual(payback(run, base, 0, 250), { save: 50000, months: null })
+  assert.deepEqual(payback(base, run, 25000, 250), { save: -50000, months: null }, 'a setup that costs more never pays back')
+  assert.deepEqual(payback(base, base, 25000, 250), { save: 0, months: null })
+})
+test('a lower cost is no saving when the service, the work or the prices are not the same', () => {
+  const base = { ok: true, crew: 7, cost: 3000, reached: 36, target: 98, shipped: 390, setup: {} }, run = { ...base, crew: 5, cost: 2000 }, why = (r, b = base) => payback(r, b, 1000, 250).why
+  assert.equal(why({ ...run, ok: false, own: true }), 'short')
+  assert.equal(why({ ...run, ok: false, unproven: true }), 'short')
+  assert.equal(why({ ...run, copes: 5 }), 'bad')
+  assert.deepEqual(payback({ ...run, setup: { orders: 200, wage: 20 } }, base, 1000, 250), { why: 'other', other: ['orders', 'wage'] })
+  assert.equal(why({ ...run, shipped: 300 }), 'fewer')
+  assert.equal(why(run, { ...base, ok: false }), 'base')
+  assert.equal(payback(run, { ...base, ok: false, own: true }, 1000, 250).save, 250000, "today's crew counts, enough or not")
+})
+test('a run made again keeps its one-time cost', () => {
+  const run = (at, once) => ({ at, kind: 'plan', setup: { orders: 300 }, ...(once && { once }) })
+  assert.equal(addRun([run(1, 5000)], run(2), 9)[0].once, 5000)
 })
