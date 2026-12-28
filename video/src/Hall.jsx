@@ -12,7 +12,7 @@ const SAMPLES = 24 // pictures averaged into each frame, for soft shadows, shade
 const SHUTTER = 0.5 // how much of a frame's time the shutter is open
 const spread = (n, base) => { let f = 1, r = 0; for (let i = n; i > 0; i = Math.floor(i / base)) { f /= base; r += f * (i % base) } return r } // evenly scattered between 0 and 1
 
-export function Hall({ data, width, height, pose, scale = 1.34, samples = SAMPLES, style }) {
+export function Hall({ data, width, height, pose, scale = 1.34, samples = SAMPLES, dark = true, style }) {
   const frame = useCurrentFrame(), { fps } = useVideoConfig(), ref = useRef(null), [stage, setStage] = useState(null)
   const [opening] = useState(() => delayRender('Building the warehouse'))
   useLayoutEffect(() => {
@@ -25,7 +25,7 @@ export function Hall({ data, width, height, pose, scale = 1.34, samples = SAMPLE
       renderer.setPixelRatio(scale); renderer.setSize(width, height, false)
       renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap
       renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12
-      const hall = createWarehouse(renderer, { map: data.map, bins: data.bins.map((b) => ({ ...b, level: Number(b.code.split('-')[2] ?? 1) - 1 })), doors: 2, tables: 3, dark: true, logo, art })
+      const hall = createWarehouse(renderer, { map: data.map, bins: data.bins.map((b) => ({ ...b, level: Number(b.code.split('-')[2] ?? 1) - 1 })), doors: 2, tables: 3, dark, logo, art })
       const camera = new THREE.PerspectiveCamera(30, width / height, 0.3, 900)
       const w = Math.round(width * scale), h = Math.round(height * scale), half = { type: THREE.HalfFloatType }, one = new THREE.WebGLRenderTarget(w, h, half), sum = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, depthBuffer: false })
       const addUp = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { map: { value: one.texture }, share: { value: 1 } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'varying vec2 v; uniform sampler2D map; uniform float share; void main() { gl_FragColor = vec4(min(texture2D(map, v).rgb, vec3(12.)) * share, share); }', blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, depthWrite: false, transparent: true }))
