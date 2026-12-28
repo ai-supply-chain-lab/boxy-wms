@@ -131,10 +131,24 @@ export function against(run, base) {
   const normal = [run, base].every((o) => o.reached !== null && o.copes === undefined), same = Object.is(run.orders ?? null, base.orders ?? null), alike = normal && same && run.target === base.target
   return { crew: enough ? run.crew - base.crew : null, cost: enough ? Math.round(run.cost) - Math.round(base.cost) : null, reached: alike ? run.reached - base.reached : null, shipped: normal && !same ? run.shipped - base.shipped : null }
 }
-// The list with a new run on top. It replaces the same run with the same settings, and the oldest one goes when the list is full, but never the baseline.
+// What has to be the same in two setups before a lower cost is a saving: the work, the service promised and the prices.
+const SAME = ['target', 'orders', 'vary', 'away', 'late', 'wage', 'lift', 'table', 'shelving', 'floor', 'rack', 'year', 'haul']
+// Whether a one-time cost pays for itself, against the baseline. run and base: { ...outcome(), setup }. shifts: how many like this in a year.
+// why: the reason there is no answer. save: dollars a year, less than 0 when the run costs more. months: null when there is nothing to pay back, or nothing to pay it with.
+export function payback(run, base, once, shifts) {
+  const other = differ({ ...DEFAULTS, ...safe(run.setup) }, { ...DEFAULTS, ...safe(base.setup) }, SAME), { cost } = against(run, base)
+  if (run.copes !== undefined || base.copes !== undefined) return { why: 'bad' }
+  if (!run.ok) return { why: 'short' }
+  if (other.length) return { why: 'other', other }
+  if (cost === null) return { why: 'base' }
+  if (run.shipped * 100 < base.shipped * run.target) return { why: 'fewer' } // an earlier truck asks for fewer orders, which is less work and no saving
+  const save = -cost * shifts || 0
+  return { save, months: once > 0 && save > 0 ? (once / save) * 12 : null }
+}
+// The list with a new run on top. It replaces the same run with the same settings and keeps its one-time cost, and the oldest one goes when the list is full, but never the baseline.
 export function addRun(list, run, most) {
   const same = (r) => r.kind === run.kind && !differ(Object(r.setup), run.setup).length
-  const next = [list.some((r) => r.base && same(r)) ? { ...run, base: true } : run, ...list.filter((r) => !same(r))]
+  const before = list.find(same), next = [{ ...run, ...(before?.base && { base: true }), ...(before?.once && { once: before.once }) }, ...list.filter((r) => !same(r))]
   const oldest = next.findLast((r) => !r.base)
   return next.length > most ? next.filter((r) => r !== oldest) : next
 }

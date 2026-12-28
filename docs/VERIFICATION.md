@@ -12,7 +12,7 @@ While the app runs, `curl localhost:4300/api/audit` must answer `[]`: every unit
 ## Load the sample day
 
 1. Data, then **Try made-up files**.
-2. Choose Thu, Mar 5, 2026. Set 12 bays and 2 levels. Leave the rest: 6 aisles, 60 units a bin, 2.7 m, 5 m, shift starts 07:00.
+2. Choose Thu, Mar 5, 2026. The made-up files fill in 12 bays and 2 levels. Leave the rest: 6 aisles, 60 units a bin, 2.7 m, 5 m, shift starts 07:00.
 3. **Open this day**.
 
 Loading the files again must give the same figures, not double them.
@@ -112,3 +112,11 @@ Start a shift with 10 people at 10x and watch the Racks and Packing views. Expec
 ## Truck time on a loaded day
 
 Load the sample files, open 2026-03-05 with 6 aisles, 12 bays and 2 levels, enter 6 workers you have today and test them. Expected: 31 of 40, $1,248, and 395 of the day's 420 orders count. Set that run as the baseline, let the carrier leave 0 minutes before the end and test again: 33 of 40, 408 orders count, and the list says 17 more shipped on average instead of comparing the runs on target.
+
+## Five steps and payback
+
+On the sample day, test 6 and then 7 workers you have today, and set the run of 6 as the baseline. Expected: steps 3 and 4 get a tick, and **Does it pay back?** says that 7 workers cost $50,000 more a year ($200 a shift, 250 shifts). Set the run of 7 as the baseline instead: no answer, because 6 workers miss the target, and step 5 stays open.
+
+In Your building, test 10 and then 11 workers and set the run of 11 as the baseline. Expected for the run of 10: saves $200 a shift, or $50,000 a year, and a one-time cost of $40,000 pays back in about 10 months.
+
+Empty the shifts, or enter -5 as the one-time cost. Expected: **No answer yet** and what to enter, never the answer for the number before.
